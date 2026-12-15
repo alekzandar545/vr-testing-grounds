@@ -46,16 +46,16 @@
 			//cube------------------------------------------------------------------------
 			const CUBE_SIZE = 100;
 			const HALF = CUBE_SIZE/2;
-			const GRID_LINES = 10;
 
-			var cubeGeometry = new THREE.BoxGeometry(CUBE_SIZE,CUBE_SIZE,CUBE_SIZE,GRID_LINES,GRID_LINES,GRID_LINES);
-			var wallColor = new THREE.MeshLambertMaterial({color: 0x228b22, side: THREE.BackSide}); //we look from the inside
+			var cubeGeometry = new THREE.BoxGeometry(CUBE_SIZE,CUBE_SIZE,CUBE_SIZE);
+			var wallColor = new THREE.MeshLambertMaterial({color: 0x62a0e3, side: THREE.BackSide}); //we look from the inside
 			var cube = new THREE.Mesh(cubeGeometry,wallColor);
 			VAX.scene.add(cube);
 
-			var gridColor = new THREE.MeshBasicMaterial({color: 0xffffff, wireframe: true, side: THREE.BackSide});
-			var grid = new THREE.Mesh(cubeGeometry,gridColor);
-			grid.scale.setScalar(0.995); //slightly inside so it doesn't flicker with the walls
+			var gridGeometry = new THREE.EdgesGeometry(cubeGeometry);
+			var gridColor = new THREE.MeshBasicMaterial({color: 0xffffff});
+			var grid = new THREE.LineSegments(gridGeometry,gridColor);
+			grid.scale.setScalar(0.995); //slightly inside cus it gets stuck in the walls
 			VAX.scene.add(grid);
 
 
@@ -69,7 +69,7 @@
 			var coneGeometry = new THREE.ConeGeometry(CONE_RADIUS,CONE_HEIGHT,12);
 			var axes = ["x","y","z"];
 
-			for(var a = 0; a < axes.length; a++){
+			for(var axis = 0; axis < axes.length; axis++){
 				for(var side = 1; side >= -1; side -= 2){
 					for(var k = 0; k < CONES_PER_WALL; k++){
 						var coneColor = new THREE.MeshLambertMaterial({color: new THREE.Color().setHSL(Math.random(),0.7,0.5)});
@@ -77,17 +77,15 @@
 						var size = 0.6 + 0.8*Math.random();
 						cone.scale.setScalar(size);
 
-						//random spot, then stick it to the wall
+						//position between (-SPREAD,SPREAD)
 						cone.position.set((2*Math.random() - 1)*SPREAD,(2*Math.random() - 1)*SPREAD,(2*Math.random() - 1)*SPREAD);
-						var gap = (axes[a] == "y") ? size*CONE_HEIGHT/2 : size*CONE_RADIUS; //floor/ceiling by height, side walls by radius
-						cone.position[axes[a]] = side*(HALF - gap);
+						var gap = (axes[axis] == "y") ? size*CONE_HEIGHT/2 : size*CONE_RADIUS; //floor/ceiling by height, side walls by radius
+						cone.position[axes[axis]] = side*(HALF - gap);
 
 						VAX.scene.add(cone);
 					}
 				}
 			}
-
-
 
 			//head orientation------------------------------------------------------------
 			const SMOOTHING = 0.25; //0..1, smaller = smoother but slower
@@ -115,15 +113,6 @@
 
 			//listen for the device orientation from the start, like in the lecture examples
 			window.addEventListener("deviceorientation", deviceOrientation, true);
-
-			//mouse drag for testing on a laptop without sensors
-			window.addEventListener("pointermove", function(event){
-				if(event.buttons == 0) return;
-				targetYaw -= 0.005*event.movementX;
-				targetPitch = THREE.MathUtils.clamp(targetPitch - 0.005*event.movementY, -Math.PI/2, Math.PI/2);
-			});
-
-
 
 			function animate(t) {
 				//smooth out the sensor noise
