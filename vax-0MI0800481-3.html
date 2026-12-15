@@ -98,8 +98,6 @@
 			//  -z axis of the phone = where we look
 			//we take these two columns of the rotation matrix and get the angles from them
 			function deviceOrientation(event){
-				if(event.alpha === null) return; //no sensor
-
 				//phone landscape, top to the left
 				if(Math.abs(event.beta) < 90){
 					//looking below the horizon
@@ -114,15 +112,18 @@
 				targetPitch = THREE.MathUtils.clamp(targetPitch, -Math.PI/2, Math.PI/2);
 			}
 
-			//listen for the device orientation from the start, like in the lecture examples
 			window.addEventListener("deviceorientation", deviceOrientation, true);
 
 			function animate(t) {
-				//smooth out the sensor noise
-				//yaw goes the short way around (179° -> -179° is 2°, not 358°)
-				var deltaYaw = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+				var deltaPitch = targetPitch - pitch;
+				var deltaYaw = targetYaw - yaw;
+				
+				if(deltaYaw >  Math.PI) deltaYaw -= 2*Math.PI; //needed when targetYaw is near 0 and yaw is near 2π. Then deltaYaw is near 2π, but the short way around is negative.
+				if(deltaYaw < -Math.PI) deltaYaw += 2*Math.PI; //vice versa
+				
+				//smooth noise from the sensors
 				yaw += SMOOTHING*deltaYaw;
-				pitch += SMOOTHING*(targetPitch - pitch);
+				pitch += SMOOTHING*deltaPitch;
 
 				VAX.camera.rotation.set(pitch, yaw, 0);
 			}
