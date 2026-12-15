@@ -32,13 +32,13 @@
 			VAX.light.position.set(0,0,0);
 			const ambient = new THREE.AmbientLight(0xffffff, 1);
 			VAX.scene.add(ambient);
-			const sun = new THREE.DirectionalLight(0xffffff, 2); //walls get different shades -> easier to see depth
-			sun.position.set(1,3,2);
-			VAX.scene.add(sun);
+			const extraLight = new THREE.DirectionalLight(0xffffff, 2); //better shadows for depth perception
+			extraLight.position.set(1,3,2);
+			VAX.scene.add(extraLight);
 
 			//camera in the middle of the cube
-			//YXZ - first turn left-right, then up-down, no head tilt
 			VAX.camera.position.set(0,0,0);
+			//first turn left-right, then up-down
 			VAX.camera.rotation.order = "YXZ";
 
 
@@ -69,6 +69,7 @@
 			var coneGeometry = new THREE.ConeGeometry(CONE_RADIUS,CONE_HEIGHT,12);
 			var axes = ["x","y","z"];
 
+			//each axis represents 2 walls, each wall has cones
 			for(var axis = 0; axis < axes.length; axis++){
 				for(var side = 1; side >= -1; side -= 2){
 					for(var k = 0; k < CONES_PER_WALL; k++){
@@ -79,8 +80,7 @@
 
 						//position between (-SPREAD,SPREAD)
 						cone.position.set((2*Math.random() - 1)*SPREAD,(2*Math.random() - 1)*SPREAD,(2*Math.random() - 1)*SPREAD);
-						var gap = (axes[axis] == "y") ? size*CONE_HEIGHT/2 : size*CONE_RADIUS; //floor/ceiling by height, side walls by radius
-						cone.position[axes[axis]] = side*(HALF - gap);
+						cone.position[axes[axis]] = side*SPREAD; //choosig side
 
 						VAX.scene.add(cone);
 					}
@@ -88,26 +88,31 @@
 			}
 
 			//head orientation------------------------------------------------------------
-			const SMOOTHING = 0.25; //0..1, smaller = smoother but slower
-			var targetYaw = 0, targetPitch = 0; //from the sensor
-			var yaw = 0, pitch = 0;             //what the camera actually uses
+			const SMOOTHING = 0.25; //slower but smoother
+			var targetYaw = 0, targetPitch = 0; //sensor information
+			var yaw = 0, pitch = 0;//camera parameters
 
-			//the event gives alpha, beta, gamma for the rotation Rz(alpha)*Rx(beta)*Ry(gamma)
-			//phone is landscape with its top to the left, screen towards the eyes:
-			//  -y axis of the phone = right of the head (stays horizontal, no head tilt)
-			//  -z axis of the phone = where we look
-			//we take these two columns of the rotation matrix and get the angles from them
 			function deviceOrientation(event){
-				//phone landscape, top to the left
+				//if lacking sensors, example laptop
+				if(event.alpha === null) return;
+
+				//doing this because angles are bounded and looking above the horison
+				//requires THE EVIL BROWSER to flip alpha and gamma by 180 degrees
+				//to get to the same orientation.
+				//we dont wannna flip THE CAMERA, so we counter by subtracting 180 deg
 				if(Math.abs(event.beta) < 90){
-					//we look below the horizon: the browser gives alpha and gamma as expected
+					//looking below the horizon
+					//EVIL BROWSER treats alpha and gamma as expected
 					targetYaw = THREE.MathUtils.degToRad(event.alpha);
-					targetPitch = THREE.MathUtils.degToRad(-(event.gamma + 90));
+					targetPitch = THREE.MathUtils.degToRad(-(event.gamma + 90)); 
 				}
 				else{
-					//looking above the horizon: the browser flips alpha and beta by 180°
+					//looking above the horizon
+					//EVIL BROWSER FLIPS alpha and gamma by 180 so new orientation 
+					//is the same and withing the confines of each angle
+					//we counterract that by subtracting 180 from alpha and gamma
 					targetYaw = THREE.MathUtils.degToRad(event.alpha - 180);
-					targetPitch = THREE.MathUtils.degToRad(90 - event.gamma);
+					targetPitch = THREE.MathUtils.degToRad(90 - event.gamma); 
 				}
 				targetPitch = THREE.MathUtils.clamp(targetPitch, -Math.PI/2, Math.PI/2);
 			}
@@ -117,9 +122,12 @@
 			function animate(t) {
 				var deltaPitch = targetPitch - pitch;
 				var deltaYaw = targetYaw - yaw;
-				
-				if(deltaYaw >  Math.PI) deltaYaw -= 2*Math.PI; //needed when targetYaw is near 0 and yaw is near 2π. Then deltaYaw is near 2π, but the short way around is negative.
-				if(deltaYaw < -Math.PI) deltaYaw += 2*Math.PI; //vice versa
+
+				//needed when targetYaw is near 0 and yaw is near 2*pi. 
+				//Then deltaYaw is near 2*pi, but the short way around is negative!!
+				if(deltaYaw >  Math.PI) deltaYaw -= 2*Math.PI; 
+				//vice versa
+				if(deltaYaw < -Math.PI) deltaYaw += 2*Math.PI; 
 				
 				//smooth noise from the sensors
 				yaw += SMOOTHING*deltaYaw;
