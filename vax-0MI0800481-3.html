@@ -111,6 +111,7 @@
 					targetYaw = THREE.MathUtils.degToRad(event.alpha - 180);
 					targetPitch = THREE.MathUtils.degToRad(90 - event.gamma);
 				}
+				targetPitch = THREE.MathUtils.clamp(targetPitch, -Math.PI/2, Math.PI/2);
 			}
 
 			//listen for the device orientation from the start, like in the lecture examples
