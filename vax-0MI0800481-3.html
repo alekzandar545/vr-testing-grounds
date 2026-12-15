@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+
+<html>
+	<head>
+		<title>Виртуален куб</title>
+		<meta charset="utf-8">
+
+		<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+
+		<script type="importmap">
+		  {
+			"imports": {
+			  "three": "https://cdn.jsdelivr.net/npm/three@0.186.0/build/three.module.js",
+			  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.0/examples/jsm/",
+			  "vax": "https://boytchev.github.io/CourseVAX/lib/vax.js"
+			}
+		  }
+		</script>
+	</head>
+
+	<body>
+		<div id="info" style="position:fixed; top:5px; left:5px; z-index:10; color:white; font:14px monospace; background:rgba(0,0,0,0.6); padding:4px;"></div>
+		<script type="module">
+
+			import * as THREE from "three";
+			import * as VAX from "vax";
+
+
+			VAX.initParallax(animate);
+
+			//light
+			VAX.light.position.set(0,0,0);
+			const ambient = new THREE.AmbientLight(0xffffff, 1);
+			VAX.scene.add(ambient);
+			const sun = new THREE.DirectionalLight(0xffffff, 2); //walls get different shades -> easier to see depth
+			sun.position.set(1,3,2);
+			VAX.scene.add(sun);
+
+			//camera in the middle of the cube
+			//YXZ - first turn left-right, then up-down, no head tilt
+			VAX.camera.position.set(0,0,0);
+			VAX.camera.rotation.order = "YXZ";
+
+
+
+			//cube------------------------------------------------------------------------
+			const CUBE_SIZE = 100;
+			const HALF = CUBE_SIZE/2;
+			const GRID_LINES = 10;
+
+			var cubeGeometry = new THREE.BoxGeometry(CUBE_SIZE,CUBE_SIZE,CUBE_SIZE,GRID_LINES,GRID_LINES,GRID_LINES);
+			var wallColor = new THREE.MeshLambertMaterial({color: 0x228b22, side: THREE.BackSide}); //we look from the inside
+			var cube = new THREE.Mesh(cubeGeometry,wallColor);
+			VAX.scene.add(cube);
+
+			var gridColor = new THREE.MeshBasicMaterial({color: 0xffffff, wireframe: true, side: THREE.BackSide});
+			var grid = new THREE.Mesh(cubeGeometry,gridColor);
+			grid.scale.setScalar(0.995); //slightly inside so it doesn't flicker with the walls
+			VAX.scene.add(grid);
+
+
+
+			//cones on the walls----------------------------------------------------------
+			const CONES_PER_WALL = 60;
+			const CONE_RADIUS = 1.5;
+			const CONE_HEIGHT = 6;
+			const SPREAD = HALF - CONE_HEIGHT; //keep them away from the edges
+
+			var coneGeometry = new THREE.ConeGeometry(CONE_RADIUS,CONE_HEIGHT,12);
+			var axes = ["x","y","z"];
+
+			for(var a = 0; a < axes.length; a++){
+				for(var side = 1; side >= -1; side -= 2){
+					for(var k = 0; k < CONES_PER_WALL; k++){
+						var coneColor = new THREE.MeshLambertMaterial({color: new THREE.Color().setHSL(Math.random(),0.7,0.5)});
+						var cone = new THREE.Mesh(coneGeometry,coneColor);
+						var size = 0.6 + 0.8*Math.random();
+						cone.scale.setScalar(size);
+
+						//random spot, then stick it to the wall
+						cone.position.set((2*Math.random() - 1)*SPREAD,(2*Math.random() - 1)*SPREAD,(2*Math.random() - 1)*SPREAD);
+						var gap = (axes[a] == "y") ? size*CONE_HEIGHT/2 : size*CONE_RADIUS; //floor/ceiling by height, side walls by radius
+						cone.position[axes[a]] = side*(HALF - gap);
+
+						VAX.scene.add(cone);
+					}
+				}
+			}
+
+
+
+			//head orientation------------------------------------------------------------
+			const SMOOTHING = 0.25; //0..1, smaller = smoother but slower
+			var targetYaw = 0, targetPitch = 0; //from the sensor
+			var yaw = 0, pitch = 0;             //what the camera actually uses
+
+			//the event gives alpha, beta, gamma for the rotation Rz(alpha)*Rx(beta)*Ry(gamma)
+			//phone is landscape with its top to the left, screen towards the eyes:
+			//  -y axis of the phone = right of the head (stays horizontal, no head tilt)
+			//  -z axis of the phone = where we look
+			//we take these two columns of the rotation matrix and get the angles from them
+			function deviceOrientation(event){
+				if(event.alpha === null) return; //no sensor
+
+				var alpha = THREE.MathUtils.degToRad(event.alpha);
+				var beta = THREE.MathUtils.degToRad(event.beta);
+				var gamma = THREE.MathUtils.degToRad(event.gamma);
+
+				//left-right from the right vector (sin(alpha)cos(beta), -sin(beta), cos(alpha)cos(beta))
+				targetYaw = Math.atan2(-Math.cos(alpha)*Math.cos(beta), Math.sin(alpha)*Math.cos(beta));
+
+				//up-down from the height of the view vector
+				targetPitch = Math.asin(THREE.MathUtils.clamp(-Math.cos(beta)*Math.cos(gamma), -1, 1));
+			}
+
+			//listen for the device orientation from the start, like in the lecture examples
+			window.addEventListener("deviceorientation", deviceOrientation, true);
+
+			//mouse drag for testing on a laptop without sensors
+			window.addEventListener("pointermove", function(event){
+				if(event.buttons == 0) return;
+				targetYaw -= 0.005*event.movementX;
+				targetPitch = THREE.MathUtils.clamp(targetPitch - 0.005*event.movementY, -Math.PI/2, Math.PI/2);
+			});
+
+
+
+			function animate(t) {
+				//smooth out the sensor noise
+				//yaw goes the short way around (179° -> -179° is 2°, not 358°)
+				var deltaYaw = Math.atan2(Math.sin(targetYaw - yaw), Math.cos(targetYaw - yaw));
+				yaw += SMOOTHING*deltaYaw;
+				pitch += SMOOTHING*(targetPitch - pitch);
+
+				VAX.camera.rotation.set(pitch, yaw, 0);
+			}
+
+		</script>
+	</body>
+</html>
