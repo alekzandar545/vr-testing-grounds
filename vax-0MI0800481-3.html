@@ -99,16 +99,10 @@
 			//we take these two columns of the rotation matrix and get the angles from them
 			function deviceOrientation(event){
 				//phone landscape, top to the left
-				if(Math.abs(event.beta) < 90){
-					//looking below the horizon
+
 					targetYaw = THREE.MathUtils.degToRad(event.alpha);
 					targetPitch = THREE.MathUtils.degToRad(-(event.gamma + 90));
-				}
-				else{
-					//looking above the horizon: the browser flips alpha and beta by 180°
-					targetYaw = THREE.MathUtils.degToRad(event.alpha - 180);
-					targetPitch = THREE.MathUtils.degToRad(90 - event.gamma);
-				}
+	
 				targetPitch = THREE.MathUtils.clamp(targetPitch, -Math.PI/2, Math.PI/2);
 			}
 
