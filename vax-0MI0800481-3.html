@@ -100,15 +100,17 @@
 			function deviceOrientation(event){
 				if(event.alpha === null) return; //no sensor
 
-				var alpha = THREE.MathUtils.degToRad(event.alpha);
-				var beta = THREE.MathUtils.degToRad(event.beta);
-				var gamma = THREE.MathUtils.degToRad(event.gamma);
-
-				//left-right from the right vector (sin(alpha)cos(beta), -sin(beta), cos(alpha)cos(beta))
-				targetYaw = Math.atan2(-Math.cos(alpha)*Math.cos(beta), Math.sin(alpha)*Math.cos(beta));
-
-				//up-down from the height of the view vector
-				targetPitch = Math.asin(THREE.MathUtils.clamp(-Math.cos(beta)*Math.cos(gamma), -1, 1));
+				//phone landscape, top to the left
+				if(Math.abs(event.beta) < 90){
+					//looking below the horizon
+					targetYaw = THREE.MathUtils.degToRad(event.alpha);
+					targetPitch = THREE.MathUtils.degToRad(-(event.gamma + 90));
+				}
+				else{
+					//looking above the horizon: the browser flips alpha and beta by 180°
+					targetYaw = THREE.MathUtils.degToRad(event.alpha - 180);
+					targetPitch = THREE.MathUtils.degToRad(90 - event.gamma);
+				}
 			}
 
 			//listen for the device orientation from the start, like in the lecture examples
